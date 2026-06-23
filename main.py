@@ -1,24 +1,54 @@
-from astrbot.api.event import filter, AstrMessageEvent, MessageEventResult
-from astrbot.api.star import Context, Star, register
-from astrbot.api import logger
+from astrbot.core.star.star import star, StarPlugin, command, event
+from astrbot.api.message import MessageChain, At, Text
 
-@register("helloworld", "YourName", "一个简单的 Hello World 插件", "1.0.0")
-class MyPlugin(Star):
-    def __init__(self, context: Context):
-        super().__init__(context)
+@star
+class GroupActionPlugin(StarPlugin):
+    """群内互动动作插件"""
 
-    async def initialize(self):
-        """可选择实现异步的插件初始化方法，当实例化该插件类之后会自动调用该方法。"""
+    @command("拍")
+    async def slap(self):
+        """拍@群友"""
+        target = self._get_at_target()
+        if not target:
+            return
+        await self._reply_with_at(target, "拍死你")
 
-    # 注册指令的装饰器。指令名为 helloworld。注册成功后，发送 `/helloworld` 就会触发这个指令，并回复 `你好, {user_name}!`
-    @filter.command("helloworld")
-    async def helloworld(self, event: AstrMessageEvent):
-        """这是一个 hello world 指令""" # 这是 handler 的描述，将会被解析方便用户了解插件内容。建议填写。
-        user_name = event.get_sender_name()
-        message_str = event.message_str # 用户发的纯文本消息字符串
-        message_chain = event.get_messages() # 用户所发的消息的消息链 # from astrbot.api.message_components import *
-        logger.info(message_chain)
-        yield event.plain_result(f"Hello, {user_name}, 你发了 {message_str}!") # 发送一条纯文本消息
+    @command("踢")
+    async def kick(self):
+        """踢@群友"""
+        target = self._get_at_target()
+        if not target:
+            return
+        await self._reply_with_at(target, "踢飞你")
 
-    async def terminate(self):
-        """可选择实现异步的插件销毁方法，当插件被卸载/停用时会调用。"""
+    @command("丢")
+    async def throw(self):
+        """丢@群友"""
+        target = self._get_at_target()
+        if not target:
+            return
+        await self._reply_with_at(target, "直接把就进垃圾桶")  # 原文如此，保留
+
+    @command("千年杀")
+    async def thousand_years_kill(self):
+        """千年杀@群友"""
+        target = self._get_at_target()
+        if not target:
+            return
+        await self._reply_with_at(target, "使出全力一击无敌千年杀，被贯穿")
+
+    def _get_at_target(self):
+        """获取指令中 @ 的目标用户 ID，若未 @ 则发送提示并返回 None"""
+        if not self.event.at_list:
+            self.event.reply(MessageChain([Text("请 @ 一个群友再使用该指令哦～")]))
+            return None
+        # 取第一个被 @ 的用户 ID
+        return self.event.at_list[0]
+
+    async def _reply_with_at(self, target_id: int, action_text: str):
+        """回复：@目标 + 动作文本"""
+        chain = MessageChain([
+            At(qq=target_id),
+            Text(f" {action_text}")
+        ])
+        await self.event.reply(chain)
